@@ -16,18 +16,31 @@ Ghi **trước** khi chạy `scripts/pp_sweep.py`, rồi commit và push ngay (l
 | Cấu hình | Xóa | Thêm | Sửa | Chi phí |
 |---|---:|---:|---:|---:|
 | Gốc | 50 | 3 | 2 | 19.0 |
-| `best_config.json` | | | | |
+| `best_config.json` (`score_thr=0.4`) | 19 | 4 | 2 | 10.7 |
 
-- Tham số đã đổi trong `best_config.json`: ...
-- Kết quả leave-one-out (dán các dòng `scripts/pp_sweep.py` in ra): ...
-- Cấu hình có ổn định trên từng frame không? Vì sao tôi vẫn chọn (hoặc không chọn) nó: ...
+- Tham số đã đổi trong `best_config.json`: `score_thr` 0.1 → **0.4**. `min_points` giữ 0: ở `score_thr=0.4` ba giá trị 0/5/10 cho cùng kết quả (10.7), nên không có lý do thêm bộ lọc.
+- Kết quả leave-one-out (dán các dòng `scripts/pp_sweep.py` in ra):
+
+  ```
+  s01f12: cấu hình chọn {'score_thr': '0.5', 'min_points': '0'} → 5.9 (tốt nhất có thể 4.5)
+  s04f27: cấu hình chọn {'score_thr': '0.5', 'min_points': '0'} → 1.3 (tốt nhất có thể 0.3)
+  s05f20: cấu hình chọn {'score_thr': '0.4', 'min_points': '0'} → 5.9 (tốt nhất có thể 3.9)
+  ```
+- Cấu hình có ổn định trên từng frame không? Vì sao tôi vẫn chọn (hoặc không chọn) nó:
+  - **Không ổn định hoàn toàn.** Theo `sweep.csv`, `score_thr=0.4` tốt nhất ở s01f12 (4.5 so với 5.9 của 0.5) và s04f27 (0.3 so với 1.3), nhưng s05f20 lại thích 0.5 (3.9 so với 5.9). Vì vậy leave-one-out nhảy giữa 0.4 và 0.5 tùy frame bị bỏ ra.
+  - Tổng chi phí leave-one-out là 5.9 + 1.3 + 5.9 = **13.1**, cao hơn 10.7 khi tune và chấm trên cùng 3 frame. Con số 10.7 là lạc quan; ước lượng ngoài mẫu trung thực hơn là 13.1, tức giảm khoảng 31% so với gốc 19.0, không phải 44%.
+  - Tôi vẫn chọn 0.4 vì: (1) tổng thấp nhất trên cả 3 frame; (2) 0.4 và 0.5 chỉ cách nhau 0.4 điểm, nằm trong mức nhiễu của 3 frame, nên tôi xét thêm loại lỗi: 0.5 sót 9 box, 0.4 chỉ sót 4. Box sót là lỗi khó hơn với người sửa, vì phải tự phát hiện vật thể model không vẽ; box thừa thì nhìn thấy ngay để xóa; (3) cả hai ngưỡng đều tốt hơn hẳn gốc ở mọi frame, nên hướng "nâng ngưỡng" là chắc chắn, chỉ mức chính xác là chưa chắc.
 
 ## 3. Trước/sau (bước 8)
 
-![so sánh](../../d14_<ID>/compare/<frame>.jpg)
+![so sánh s05f20](../../d14_2A202603026/compare/s05f20.jpg)
 
-- `scripts/pp_compare.py` báo giảm (hoặc tăng) ...% công sửa trên tập A.
-- Dự đoán ở mục 1 đúng hay sai? Giải thích bằng số box xóa/thêm/sửa: ...
+- `scripts/pp_compare.py` báo **giảm 44%** công sửa trên tập A (19.0 → 10.7; s01f12 8.6 → 4.5, s04f27 0.6 → 0.3, s05f20 9.8 → 5.9). Đây là số đo trên chính 3 frame dùng để tune; theo leave-one-out ở mục 2, mức giảm ngoài mẫu chỉ khoảng 31%.
+- Ảnh s05f20 (frame còn tốn công nhất): số box đỏ cần xóa giảm từ 26 xuống 13, các box xanh lá đúng vẫn giữ nguyên. Box đỏ còn lại phần lớn nằm ở mép đường và hàng cây xa (khoảng 30–50 m). Hai box xanh dương bị sót vẫn còn nguyên ở cả hai bên: nâng ngưỡng score chỉ bớt được box thừa, không bao giờ thêm được box sót.
+- Dự đoán ở mục 1 đúng hay sai? Giải thích bằng số box xóa/thêm/sửa: **đúng một phần.**
+  - Đúng tham số: `score_thr` là tham số quyết định. `min_points` gần như vô tác dụng: ở ngưỡng 0.1–0.3 chỉ bớt 1–2 box thừa (chi phí giảm 0.3–0.6), từ 0.4 trở lên không thay đổi gì. Tức là box còn sống sau ngưỡng 0.4 đều có từ 10 điểm trở lên.
+  - Sai mức tối ưu: tôi đoán khoảng 0.3, thực tế là 0.4. Ở 0.3 vẫn còn xóa 37 (chỉ bớt 13 so với gốc 50); lên 0.4 xóa giảm còn 19 trong khi thêm giữ ở 4. Nghĩa là rất nhiều box thừa có score trong khoảng 0.3–0.4, cao hơn tôi nghĩ.
+  - Đúng phần rủi ro: lên 0.5 thì xóa chỉ còn 7 nhưng thêm tăng từ 4 lên 9. Năm box sót thêm tốn 5 × 1.0 = 5.0, lớn hơn phần xóa tiết kiệm được 12 × 0.3 = 3.6, nên tổng tăng lại 10.7 → 11.1.
 
 ## 4. Tập B
 
@@ -41,4 +54,8 @@ Số đo từ `scripts/pp_prelabel.py --frames d14_<ID>/frames_B.txt --config d1
 
 ## 5. Giới hạn
 
-- Nêu ít nhất 2 giới hạn (ví dụ: chỉ 3 frame tune; model KITTI không có Truck/Bus; chi phí là công thức, chưa phải thời gian sửa thật): ...
+- **Chỉ 3 frame để tune:** leave-one-out đã cho thấy cấu hình tốt nhất đổi theo frame và chi phí ngoài mẫu (13.1) cao hơn trong mẫu (10.7). Con số 44% không nên coi là mức giảm chắc chắn.
+- **Model huấn luyện trên KITTI:** chỉ có Car / Cyclist / Pedestrian, không có Truck/Bus, nên xe tải và xe buýt phải xử lý bằng luật kích thước hoặc sửa tay; chỉnh ngưỡng không khắc phục được việc này.
+- **Chi phí là công thức** (0.3 × xóa + 1.0 × thêm + 0.5 × sửa), chưa phải thời gian sửa thật; không thể quy ra "tiết kiệm X giờ công".
+- **Nhãn tham chiếu do chính tôi sửa:** `ref_A.json` mang thiên lệch của một người gán nhãn; tune theo nó có thể khớp với thói quen của tôi hơn là với guideline.
+- **Một ngưỡng chung cho mọi lớp:** chưa thử `thr_car` / `thr_cyc` / `thr_ped` riêng; chỉ chấm box trong 50 m.

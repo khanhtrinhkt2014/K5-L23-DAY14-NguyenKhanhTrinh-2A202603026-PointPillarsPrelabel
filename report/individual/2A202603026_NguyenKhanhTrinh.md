@@ -44,13 +44,33 @@ Ghi **trước** khi chạy `scripts/pp_sweep.py`, rồi commit và push ngay (l
 
 ## 4. Tập B
 
-Số đo từ `scripts/pp_prelabel.py --frames d14_<ID>/frames_B.txt --config d14_<ID>/best_config.json --gt d14_<ID>/ref_B.json`:
+Số đo từ `scripts/pp_prelabel.py --frames d14_2A202603026/frames_B.txt --config d14_2A202603026/best_config.json --gt d14_2A202603026/ref_B.json`:
 
 | Xóa | Thêm | Sửa | Chi phí |
 |---:|---:|---:|---:|
-| | | | |
+| 91 | 16 | 15 | 50.8 |
 
-- Loại box tốn công sửa nhất ở tập B: ...
+Tổng 12 frame: GT 143, dự đoán 218, khớp 127. Trung bình 4.2 điểm/frame, cao hơn tập A sau tune (10.7 / 3 = 3.6 điểm/frame) và gần với ước lượng leave-one-out (13.1 / 3 = 4.4 điểm/frame). Cấu hình tune trên 3 frame A chuyển sang B có kém đi, đúng như leave-one-out đã báo trước.
+
+| Frame | Xóa | Thêm | Sửa | Chi phí |
+|---|---:|---:|---:|---:|
+| s02f11 | 7 | 0 | 2 | 3.1 |
+| s02f36 | 12 | 3 | 0 | 6.6 |
+| s02f51 | 10 | 0 | 1 | 3.5 |
+| s03f09 | 6 | 2 | 0 | 3.8 |
+| s03f25 | 8 | 0 | 0 | 2.4 |
+| s03f48 | 13 | 1 | 1 | 5.4 |
+| s04f10 | 3 | 1 | 3 | 3.4 |
+| s04f38 | 1 | 2 | 0 | 2.3 |
+| s04f53 | 2 | 1 | 0 | 1.6 |
+| s05f03 | 12 | 1 | 4 | 6.6 |
+| s05f26 | 11 | 1 | 3 | 5.8 |
+| s05f44 | 6 | 4 | 1 | 6.3 |
+
+- Loại box tốn công sửa nhất ở tập B: **box thừa** vẫn chiếm phần lớn chi phí: 91 × 0.3 = 27.3 / 50.8 (≈54%); thêm box sót 16.0 (≈31%); sửa 7.5 (≈15%).
+  - Theo lớp (tôi ghép thô theo khoảng cách tâm < 1.5 m trong 50 m, không phải phép ghép IoU của script, nên chỉ là ước lượng): box **Car** thừa nhiều nhất về số lượng (khoảng 60 box). **Cyclist** có tỉ lệ sai cao nhất: model ra 34 Cyclist trong 50 m nhưng tham chiếu chỉ có 13, khoảng 26 box Cyclist phải xóa.
+  - Phần thêm: khoảng 6 trong 16 box sót là **Truck (5) và Bus (1)**, hai lớp model KITTI không có. Đây là lỗi chỉnh `score_thr` không bao giờ sửa được.
+  - Chi phí cao nhất rơi vào frame đông xe ở scene 02 và 05 (s02f36, s05f03 cùng 6.6; s05f44 6.3, trong đó s05f44 có 4 box sót).
 
 ## 5. Giới hạn
 
